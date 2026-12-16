@@ -5,7 +5,14 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createStateLifecycle } from '../lib/lifecycle.js'
-import { addTodo, presentState, SCOPE_SESSION, SCOPE_WORKSPACE } from '../lib/store.js'
+import {
+  addTodo,
+  GLOBAL_KEY,
+  presentState,
+  SCOPE_GLOBAL,
+  SCOPE_SESSION,
+  SCOPE_WORKSPACE,
+} from '../lib/store.js'
 
 async function withTempFile(run) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-workspace-todos-'))
@@ -33,7 +40,7 @@ test('mutate writes an atomic file that a fresh lifecycle reads back', async () 
   })
 })
 
-test('workspace and session buckets both persist', async () => {
+test('workspace, session, and global buckets all persist', async () => {
   await withTempFile(async file => {
     const first = createStateLifecycle({ file })
     await first.ready
@@ -43,11 +50,15 @@ test('workspace and session buckets both persist', async () => {
     await first.mutate(state =>
       addTodo(state, SCOPE_SESSION, 'session-1', 'session', { now: 2, id: () => 's1' }),
     )
+    await first.mutate(state =>
+      addTodo(state, SCOPE_GLOBAL, GLOBAL_KEY, 'global', { now: 3, id: () => 'g1' }),
+    )
 
     const second = createStateLifecycle({ file })
     await second.ready
     assert.equal(presentState(second.state(), SCOPE_WORKSPACE, '/work/a').todos[0].text, 'workspace')
     assert.equal(presentState(second.state(), SCOPE_SESSION, 'session-1').todos[0].text, 'session')
+    assert.equal(presentState(second.state(), SCOPE_GLOBAL, GLOBAL_KEY).todos[0].text, 'global')
   })
 })
 

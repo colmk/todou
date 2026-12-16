@@ -52,7 +52,10 @@ window.__ModuleLoader__.load({
         'scope.label': '待办范围',
         'scope.workspace': '工作区',
         'scope.session': '会话',
+        'scope.global': '全局',
         'workspace.label': '工作区',
+        'global.subtitle': '所有工作区',
+        'global.none': '全局待办对所有工作区可见。',
         'workspace.none': '还没有工作区。先在侧边栏创建一个工作区，再回来添加待办。',
         'session.none': '打开一个对话后即可使用会话待办。',
         'session.untitled': '当前对话',
@@ -61,6 +64,8 @@ window.__ModuleLoader__.load({
         'empty.workspace.hint': '在下面添加一条；待办会跟随这个工作区，而不是某一次对话。',
         'empty.session.title': '这个对话还没有待办',
         'empty.session.hint': '在下面添加一条；待办只跟随当前对话。',
+        'empty.global.title': '还没有全局待办',
+        'empty.global.hint': '在下面添加一条；它会在所有工作区和对话之间共享。',
         'compose.placeholder': '添加一条待办…',
         'compose.add': '添加',
         'compose.saving': '添加中…',
@@ -83,7 +88,7 @@ window.__ModuleLoader__.load({
         'error.edit': '保存待办失败',
         'error.clear': '清除已完成待办失败',
         'error.empty': '请先写点内容再添加',
-        'error.tooMany': '这个工作区的待办已达 500 条上限，请先删除一些',
+        'error.tooMany': '这个范围的待办已达 500 条上限，请先删除一些',
         'error.network': '无法连接到插件服务',
         'error.protocol': '插件返回了无法识别的响应',
         'error.corrupt':
@@ -96,7 +101,10 @@ window.__ModuleLoader__.load({
         'scope.label': 'TODO scope',
         'scope.workspace': 'Workspace',
         'scope.session': 'Session',
+        'scope.global': 'Global',
         'workspace.label': 'Workspace',
+        'global.subtitle': 'All workspaces',
+        'global.none': 'Global TODOs are visible in every workspace.',
         'workspace.none': 'No workspaces yet. Create one in the sidebar, then come back and add a TODO.',
         'session.none': 'Open a conversation to use session TODOs.',
         'session.untitled': 'Current conversation',
@@ -105,6 +113,8 @@ window.__ModuleLoader__.load({
         'empty.workspace.hint': 'Add one below — TODOs follow this workspace, not a single conversation.',
         'empty.session.title': 'No TODOs in this conversation',
         'empty.session.hint': 'Add one below — TODOs follow only the current conversation.',
+        'empty.global.title': 'No global TODOs',
+        'empty.global.hint': 'Add one below — it is shared across every workspace and conversation.',
         'compose.placeholder': 'Add a TODO…',
         'compose.add': 'Add',
         'compose.saving': 'Adding…',
@@ -127,7 +137,7 @@ window.__ModuleLoader__.load({
         'error.edit': 'Could not save the TODO',
         'error.clear': 'Could not clear completed TODOs',
         'error.empty': 'Write something before adding the TODO',
-        'error.tooMany': 'This workspace has reached the 500-TODO limit; delete some first',
+        'error.tooMany': 'This list has reached the 500-TODO limit; delete some first',
         'error.network': 'Could not reach the plugin service',
         'error.protocol': 'The plugin returned an unreadable response',
         'error.corrupt':
@@ -140,6 +150,9 @@ window.__ModuleLoader__.load({
 
     /** Matches `lib/store.js`; the textarea refuses more than the store keeps. */
     const MAX_TODO_TEXT = 10_000;
+
+    /** Fixed key of the one global bucket. */
+    const GLOBAL_KEY = 'global';
 
     /** Browser preference for the panel's open state. */
     const OPEN_KEY = 'dsh.todo.open';
@@ -155,6 +168,7 @@ window.__ModuleLoader__.load({
     const EMPTY_COUNTS = Object.freeze({
       workspace: Object.freeze({}),
       session: Object.freeze({}),
+      global: 0,
     });
 
     /** Stable no-op subscription for a panel rendered without a counts store. */
@@ -217,7 +231,8 @@ window.__ModuleLoader__.load({
     /** Active scope from the browser, defaulting to the shared workspace list. */
     function readScopePreference() {
       try {
-        return window.localStorage.getItem(SCOPE_KEY) === 'session' ? 'session' : 'workspace';
+        const stored = window.localStorage.getItem(SCOPE_KEY);
+        return stored === 'session' || stored === 'global' ? stored : 'workspace';
       } catch {
         return 'workspace';
       }
@@ -226,7 +241,10 @@ window.__ModuleLoader__.load({
     /** Persist the active scope; a denied storage API is not worth an error. */
     function writeScopePreference(scope) {
       try {
-        window.localStorage.setItem(SCOPE_KEY, scope === 'session' ? 'session' : 'workspace');
+        window.localStorage.setItem(
+          SCOPE_KEY,
+          scope === 'session' || scope === 'global' ? scope : 'workspace',
+        );
       } catch {
         /* private mode or a full quota: the panel still works this session */
       }
@@ -543,7 +561,11 @@ window.__ModuleLoader__.load({
         };
         take(workspace, payload.workspace);
         take(session, payload.session);
-        return { workspace, session };
+        const global =
+          typeof payload.global === 'number' && Number.isFinite(payload.global) && payload.global > 0
+            ? Math.floor(payload.global)
+            : 0;
+        return { workspace, session, global };
       };
 
       return {
@@ -564,14 +586,21 @@ window.__ModuleLoader__.load({
           }
         },
         setCount(scope, key, count) {
-          if (scope !== 'workspace' && scope !== 'session') return;
-          if (typeof key !== 'string' || key === '') return;
+          if (scope !== 'workspace' && scope !== 'session' && scope !== 'global') return;
+          if (scope !== 'global' && (typeof key !== 'string' || key === '')) return;
+          const value =
+            typeof count === 'number' && Number.isFinite(count) && count > 0
+              ? Math.floor(count)
+              : 0;
           const next = {
             workspace: { ...snapshot.workspace },
             session: { ...snapshot.session },
+            global: snapshot.global ?? 0,
           };
-          if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-            next[scope][key] = Math.floor(count);
+          if (scope === 'global') {
+            next.global = value;
+          } else if (value > 0) {
+            next[scope][key] = value;
           } else {
             delete next[scope][key];
           }
@@ -775,32 +804,52 @@ window.__ModuleLoader__.load({
         return options.length > 0 ? options[0].key : null;
       }, [pickedKey, options, activeCwd]);
 
-      /** The bucket the panel reads and writes: workspace path or Session id. */
+      /** The bucket the panel reads and writes: workspace path, Session id, or global key. */
       const bucketKey =
         scope === 'workspace'
           ? effectiveKey
-          : typeof activeSessionId === 'string' && activeSessionId !== ''
-            ? activeSessionId
-            : null;
+          : scope === 'global'
+            ? GLOBAL_KEY
+            : typeof activeSessionId === 'string' && activeSessionId !== ''
+              ? activeSessionId
+              : null;
 
-      /** Human-facing bucket label; the workspace path or the Session title. */
+      /** Human-facing bucket label; the workspace path, Session title, or global label. */
       const bucketLabel =
         scope === 'workspace'
           ? effectiveKey === null
             ? t('workspace.none')
             : effectiveKey
-          : typeof activeSessionTitle === 'string' && activeSessionTitle.trim() !== ''
-            ? activeSessionTitle.trim()
-            : bucketKey === null
-              ? t('session.none')
-              : t('session.untitled');
+          : scope === 'global'
+            ? t('global.subtitle')
+            : typeof activeSessionTitle === 'string' && activeSessionTitle.trim() !== ''
+              ? activeSessionTitle.trim()
+              : bucketKey === null
+                ? t('session.none')
+                : t('session.untitled');
 
-      const emptyTitle = scope === 'workspace' ? t('empty.workspace.title') : t('empty.session.title');
-      const emptyHint = scope === 'workspace' ? t('empty.workspace.hint') : t('empty.session.hint');
-      const scopeEmpty = scope === 'workspace' ? t('workspace.none') : t('session.none');
+      const emptyTitle =
+        scope === 'workspace'
+          ? t('empty.workspace.title')
+          : scope === 'session'
+            ? t('empty.session.title')
+            : t('empty.global.title');
+      const emptyHint =
+        scope === 'workspace'
+          ? t('empty.workspace.hint')
+          : scope === 'session'
+            ? t('empty.session.hint')
+            : t('empty.global.hint');
+      const scopeEmpty =
+        scope === 'workspace'
+          ? t('workspace.none')
+          : scope === 'session'
+            ? t('session.none')
+            : t('global.none');
       const workspaceCount = effectiveKey === null ? 0 : countsSnapshot.workspace[effectiveKey] ?? 0;
       const sessionCount =
         typeof activeSessionId === 'string' ? countsSnapshot.session[activeSessionId] ?? 0 : 0;
+      const globalCount = countsSnapshot.global ?? 0;
 
       // Follow the conversation's workspace until the user explicitly picks one.
       useEffect(() => {
@@ -1235,6 +1284,26 @@ window.__ModuleLoader__.load({
                 'span',
                 { className: 'dsh-todo__tabBadge', 'aria-hidden': true },
                 sessionCount > 99 ? '99+' : String(sessionCount),
+              )
+            : null,
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className:
+              'dsh-todo__tab' +
+              (scope === 'global' ? ' dsh-todo__tab--active' : ''),
+            'aria-pressed': scope === 'global',
+            'aria-label': globalCount > 0 ? `${t('scope.global')} (${globalCount})` : undefined,
+            onClick: () => setScope('global'),
+          },
+          t('scope.global'),
+          globalCount > 0
+            ? h(
+                'span',
+                { className: 'dsh-todo__tabBadge', 'aria-hidden': true },
+                globalCount > 99 ? '99+' : String(globalCount),
               )
             : null,
         ),

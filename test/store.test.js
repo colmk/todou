@@ -14,6 +14,8 @@ import {
   toggleTodo,
   TooManyTodosError,
   EmptyTodoError,
+  GLOBAL_KEY,
+  SCOPE_GLOBAL,
   SCOPE_SESSION,
   SCOPE_WORKSPACE,
 } from '../lib/store.js'
@@ -29,13 +31,15 @@ test('addTodo creates a workspace bucket and sorts open TODOs first', () => {
   assert.equal(state.buckets.length, 1)
 })
 
-test('workspace and session buckets are independent', () => {
+test('workspace, session, and global buckets are independent', () => {
   let state = emptyState()
   state = addTodo(state, SCOPE_WORKSPACE, '/work/a', 'workspace item', { now: 1, id: () => 'w1' })
   state = addTodo(state, SCOPE_SESSION, 'session-1', 'session item', { now: 2, id: () => 's1' })
+  state = addTodo(state, SCOPE_GLOBAL, GLOBAL_KEY, 'global item', { now: 3, id: () => 'g1' })
 
   assert.deepEqual(bucketTodos(state, SCOPE_WORKSPACE, '/work/a').map(todo => todo.text), ['workspace item'])
   assert.deepEqual(bucketTodos(state, SCOPE_SESSION, 'session-1').map(todo => todo.text), ['session item'])
+  assert.deepEqual(bucketTodos(state, SCOPE_GLOBAL, GLOBAL_KEY).map(todo => todo.text), ['global item'])
   assert.deepEqual(bucketTodos(state, SCOPE_SESSION, 'session-2'), [])
 })
 
@@ -197,11 +201,19 @@ test('workspace paths are canonicalized for one bucket', () => {
   assert.equal(presentState(state, SCOPE_WORKSPACE, '/work/a/').todos.length, 1)
 })
 
-test('session keys are validated', () => {
+test('session and global keys are validated', () => {
   assert.throws(() => addTodo(emptyState(), SCOPE_SESSION, '', 'x', { id: () => 'n1' }), TypeError)
   assert.throws(
     () => addTodo(emptyState(), SCOPE_SESSION, 'x'.repeat(300), 'x', { id: () => 'n1' }),
     TypeError,
+  )
+  assert.throws(
+    () => addTodo(emptyState(), SCOPE_GLOBAL, 'not-global', 'x', { id: () => 'n1' }),
+    TypeError,
+  )
+  assert.equal(
+    bucketTodos(addTodo(emptyState(), SCOPE_GLOBAL, GLOBAL_KEY, 'x', { id: () => 'n1' }), SCOPE_GLOBAL, GLOBAL_KEY).length,
+    1,
   )
 })
 

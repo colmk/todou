@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 
 import { createRoutes, ROUTE_PATHS } from '../lib/routes.js'
-import { emptyState, SCOPE_SESSION, SCOPE_WORKSPACE } from '../lib/store.js'
+import { emptyState, GLOBAL_KEY, SCOPE_GLOBAL, SCOPE_SESSION, SCOPE_WORKSPACE } from '../lib/store.js'
 
 function createDeps() {
   let state = emptyState()
@@ -131,6 +131,11 @@ test('GET counts returns open counts for workspace and session buckets', async (
     url: ROUTE_PATHS.todos,
     body: { op: 'toggle', scope: SCOPE_SESSION, key: 'session-1', id, done: true },
   })
+  await call(ROUTE_PATHS.todos, {
+    method: 'POST',
+    url: ROUTE_PATHS.todos,
+    body: { op: 'add', scope: SCOPE_GLOBAL, key: GLOBAL_KEY, text: 'global open' },
+  })
 
   const reply = await call(ROUTE_PATHS.counts, {
     method: 'GET',
@@ -139,6 +144,7 @@ test('GET counts returns open counts for workspace and session buckets', async (
   assert.equal(reply.status, 200)
   assert.deepEqual(reply.json.workspace, { '/work/a': 1 })
   assert.deepEqual(reply.json.session, {})
+  assert.equal(reply.json.global, 1)
 })
 
 test('POST toggle marks the TODO done and POST delete removes it', async () => {
@@ -250,7 +256,7 @@ test('an invalid scope is a 400', async () => {
   const call = createCaller()
   const reply = await call(ROUTE_PATHS.state, {
     method: 'GET',
-    url: ROUTE_PATHS.state + '?scope=global&key=x',
+    url: ROUTE_PATHS.state + '?scope=everything&key=x',
   })
   assert.equal(reply.status, 400)
 })
