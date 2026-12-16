@@ -1179,7 +1179,14 @@ window.__ModuleLoader__.load({
           },
           options.length === 0
             ? h('option', { value: '' }, t('workspace.none'))
-            : options.map(option => h('option', { key: option.key, value: option.key }, option.title)),
+            : options.map(option => {
+                const count = countsSnapshot.workspace[option.key] ?? 0;
+                return h(
+                  'option',
+                  { key: option.key, value: option.key },
+                  count > 0 ? `${option.title} (${count})` : option.title,
+                );
+              }),
         ),
       );
 

@@ -14,7 +14,7 @@ Use the **Workspace / Session** tabs in the panel header to switch levels. The w
 - **Edit**: the pencil button turns the row into an inline editor. `Enter` saves, `Esc` cancels, `Shift+Enter` inserts a newline.
 - **Delete**: the `×` button removes one item.
 - **Clear completed**: one action removes every checked item in the current level.
-- **Counts at a glance**: each left-sidebar Session row shows its open session count, and the **Workspace / Session** tabs show the current level's open count.
+- **Counts at a glance**: each left-sidebar Session row shows its open session count, the **Workspace / Session** tabs show the current level's open count, and the workspace selector options carry their open counts.
 
 TODOs are stored on this machine under the Harness home (default `~/.dsh`) at `plugin-data/dsh-todo.json` and survive restarts. The plugin registers no tools or prompts and makes no outbound requests.
 
@@ -36,7 +36,7 @@ See the Chinese section below for storage details, HTTP routes, and error behavi
 - **编辑**：点铅笔按钮，条目变成行内编辑器；`Enter` 保存，`Esc` 取消，`Shift+Enter` 换行。
 - **删除**：点条目右侧的 `×` 移除单条。
 - **清除已完成**：一次移除当前层级所有勾选条目。
-- **数量角标**：左侧会话列表的每一行显示该会话的未完成待办数，「工作区 / 会话」标签上显示当前层级的未完成数。
+- **数量角标**：左侧会话列表的每一行显示该会话的未完成待办数，「工作区 / 会话」标签上显示当前层级的未完成数，工作区选择器的选项也带未完成数。
 
 待办保存在本机 Harness 主目录（`$DSH_HOME`，默认 `~/.dsh`）下的 `plugin-data/dsh-todo.json`，重启后仍在。插件没有工具、没有提示词注入，也不向网络发送请求。
 
