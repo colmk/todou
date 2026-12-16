@@ -69,12 +69,18 @@ window.__ModuleLoader__.load({
         'summary.clearCompleted': '清除已完成',
         'badge.session': '{count} 条未完成的会话待办',
         'summary.clearing': '清除中…',
+        'todo.edit': '编辑待办',
         'todo.delete': '删除待办',
+        'edit.label': '待办内容',
+        'edit.save': '保存',
+        'edit.cancel': '取消',
+        'edit.hint': 'Enter 保存 · Esc 取消',
         retry: '重试',
         'error.load': '读取待办失败',
         'error.add': '添加待办失败',
         'error.toggle': '更新待办状态失败',
         'error.delete': '删除待办失败',
+        'error.edit': '保存待办失败',
         'error.clear': '清除已完成待办失败',
         'error.empty': '请先写点内容再添加',
         'error.tooMany': '这个工作区的待办已达 500 条上限，请先删除一些',
@@ -107,12 +113,18 @@ window.__ModuleLoader__.load({
         'summary.clearCompleted': 'Clear completed',
         'badge.session': '{count} open session TODOs',
         'summary.clearing': 'Clearing…',
+        'todo.edit': 'Edit TODO',
         'todo.delete': 'Delete TODO',
+        'edit.label': 'TODO text',
+        'edit.save': 'Save',
+        'edit.cancel': 'Cancel',
+        'edit.hint': 'Enter to save · Esc to cancel',
         retry: 'Retry',
         'error.load': 'Could not load TODOs',
         'error.add': 'Could not add the TODO',
         'error.toggle': 'Could not update the TODO',
         'error.delete': 'Could not delete the TODO',
+        'error.edit': 'Could not save the TODO',
         'error.clear': 'Could not clear completed TODOs',
         'error.empty': 'Write something before adding the TODO',
         'error.tooMany': 'This workspace has reached the 500-TODO limit; delete some first',
@@ -462,6 +474,17 @@ window.__ModuleLoader__.load({
             }),
           );
         },
+        async editTodo(id, text) {
+          return normalizeState(
+            await requestJson('POST', API_BASE + '/todos', {
+              op: 'edit',
+              scope,
+              key,
+              id,
+              text,
+            }),
+          );
+        },
         async deleteTodo(id) {
           return normalizeState(
             await requestJson('POST', API_BASE + '/todos', {
@@ -568,6 +591,7 @@ window.__ModuleLoader__.load({
       if (error.serverCode === 'corrupt') return t('error.corrupt');
       if (error.operation === 'add') return t('error.add');
       if (error.operation === 'toggle') return t('error.toggle');
+      if (error.operation === 'edit') return t('error.edit');
       if (error.operation === 'delete') return t('error.delete');
       if (error.operation === 'clear') return t('error.clear');
       return t('error.load');
@@ -608,6 +632,27 @@ window.__ModuleLoader__.load({
           d: 'M4 4l8 8M12 4l-8 8',
           stroke: 'currentColor',
           strokeWidth: 1.5,
+          strokeLinecap: 'round',
+        }),
+      );
+    }
+
+    /** Pencil glyph for the inline editor's trigger. */
+    function EditIcon() {
+      return h(
+        'svg',
+        { width: 12, height: 12, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': true, focusable: false },
+        h('path', {
+          d: 'M4 16l1-4 8-8 3 3-8 8-4 1z',
+          stroke: 'currentColor',
+          strokeWidth: 1.4,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        }),
+        h('path', {
+          d: 'M11.5 5.5l3 3',
+          stroke: 'currentColor',
+          strokeWidth: 1.4,
           strokeLinecap: 'round',
         }),
       );
@@ -679,6 +724,9 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false);
       const [pendingId, setPendingId] = useState(null);
       const [clearing, setClearing] = useState(false);
+      const [editingId, setEditingId] = useState(null);
+      const [editingDraft, setEditingDraft] = useState('');
+      const [editSaving, setEditSaving] = useState(false);
       const [pickedKey, setPickedKey] = useState(null);
       const [retryTick, setRetryTick] = useState(0);
 
@@ -686,6 +734,7 @@ window.__ModuleLoader__.load({
       const forceReload = useRef(false);
       const rootRef = useRef(null);
       const textareaRef = useRef(null);
+      const editRef = useRef(null);
       const toggleRef = useRef(null);
       const wasOpen = useRef(open);
 
@@ -784,6 +833,9 @@ window.__ModuleLoader__.load({
           setCorrupt(false);
           setDraft('');
           setPendingId(null);
+          setEditingId(null);
+          setEditingDraft('');
+          setEditSaving(false);
           return undefined;
         }
 
@@ -799,6 +851,9 @@ window.__ModuleLoader__.load({
         setCorrupt(false);
         setDraft('');
         setPendingId(null);
+        setEditingId(null);
+        setEditingDraft('');
+        setEditSaving(false);
 
         const request = reload ? api.reloadState() : api.readState();
         request
@@ -839,24 +894,103 @@ window.__ModuleLoader__.load({
         return undefined;
       }, [open]);
 
-      // Escape closes the panel only while focus is inside it, so a modal that
-      // owns Escape is not disturbed.
+      // Focus the inline editor as soon as it replaces the row text.
+      useEffect(() => {
+        if (editingId === null) return;
+        const node = editRef.current;
+        if (node === null) return;
+        node.focus();
+        const end = node.value.length;
+        node.setSelectionRange(end, end);
+      }, [editingId]);
+
+      // Another window (or a completed clear) may remove the row while it is
+      // being edited; leave edit mode rather than holding a stale draft.
+      useEffect(() => {
+        if (editingId === null) return;
+        if (todos.some(todo => todo.id === editingId)) return;
+        setEditingId(null);
+        setEditingDraft('');
+        setEditSaving(false);
+      }, [todos, editingId]);
+
+      // Escape cancels an inline edit first; otherwise it closes the panel while
+      // focus is inside it, so a modal that owns Escape is not disturbed.
       useEffect(() => {
         if (!open) return undefined;
         const onKeyDown = event => {
           if (event.key !== 'Escape') return;
           const root = rootRef.current;
           if (root !== null && event.target instanceof Node && !root.contains(event.target)) return;
+          if (editingId !== null) {
+            if (!editSaving) {
+              setEditingId(null);
+              setEditingDraft('');
+            }
+            return;
+          }
           setOpen(false);
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-      }, [open]);
+      }, [open, editingId, editSaving]);
 
       /** Ask the host to re-read the file; used for both I/O errors and corruption. */
       function retry() {
         forceReload.current = true;
         setRetryTick(value => value + 1);
+      }
+
+      function beginEdit(todo) {
+        if (saving || pendingId !== null || clearing || corrupt || editingId !== null) return;
+        setEditingId(todo.id);
+        setEditingDraft(todo.text);
+        setError(null);
+      }
+
+      function cancelEdit() {
+        if (editSaving) return;
+        setEditingId(null);
+        setEditingDraft('');
+      }
+
+      async function saveEdit() {
+        const id = editingId;
+        const text = editingDraft;
+        if (
+          id === null ||
+          text.trim() === '' ||
+          bucketKey === null ||
+          editSaving ||
+          saving ||
+          pendingId !== null ||
+          clearing ||
+          corrupt
+        ) {
+          return;
+        }
+        const gen = generation.current;
+        setEditSaving(true);
+        setError(null);
+        try {
+          const state = await createApi(scope, bucketKey).editTodo(id, text);
+          if (gen !== generation.current) return;
+          setTodos(state.todos);
+          setCorrupt(state.corrupt);
+          counts?.setCount(scope, bucketKey, openTodoCount(state.todos));
+          setEditingId(null);
+          setEditingDraft('');
+        } catch (cause) {
+          if (gen !== generation.current) return;
+          if (cause instanceof RequestError && cause.serverCode === 'corrupt') setCorrupt(true);
+          setError({
+            code: cause instanceof RequestError ? cause.code : 'http',
+            serverCode: cause instanceof RequestError ? cause.serverCode : undefined,
+            operation: 'edit',
+          });
+        } finally {
+          setEditSaving(false);
+        }
       }
 
       async function addTodo() {
@@ -867,6 +1001,7 @@ window.__ModuleLoader__.load({
           saving ||
           pendingId !== null ||
           clearing ||
+          editingId !== null ||
           corrupt ||
           !loaded
         ) {
@@ -896,7 +1031,16 @@ window.__ModuleLoader__.load({
       }
 
       async function toggleTodo(id, done) {
-        if (bucketKey === null || saving || pendingId !== null || clearing || corrupt) return;
+        if (
+          bucketKey === null ||
+          saving ||
+          pendingId !== null ||
+          clearing ||
+          editingId !== null ||
+          corrupt
+        ) {
+          return;
+        }
         const gen = generation.current;
         setPendingId(id);
         setError(null);
@@ -920,7 +1064,16 @@ window.__ModuleLoader__.load({
       }
 
       async function deleteTodo(id) {
-        if (bucketKey === null || saving || pendingId !== null || clearing || corrupt) return;
+        if (
+          bucketKey === null ||
+          saving ||
+          pendingId !== null ||
+          clearing ||
+          editingId !== null ||
+          corrupt
+        ) {
+          return;
+        }
         const gen = generation.current;
         setPendingId(id);
         setError(null);
@@ -944,7 +1097,16 @@ window.__ModuleLoader__.load({
       }
 
       async function clearCompleted() {
-        if (bucketKey === null || saving || pendingId !== null || clearing || corrupt) return;
+        if (
+          bucketKey === null ||
+          saving ||
+          pendingId !== null ||
+          clearing ||
+          editingId !== null ||
+          corrupt
+        ) {
+          return;
+        }
         const gen = generation.current;
         setClearing(true);
         setError(null);
@@ -967,7 +1129,8 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const busy = saving || pendingId !== null || clearing;
+      const busy = saving || pendingId !== null || clearing || editSaving;
+      const actionsBlocked = busy || editingId !== null;
       const openCount = todos.reduce((count, todo) => count + (todo.done ? 0 : 1), 0);
       const completedCount = todos.length - openCount;
 
@@ -1147,7 +1310,7 @@ window.__ModuleLoader__.load({
                     {
                       type: 'button',
                       className: 'dsh-todo__clear',
-                      disabled: busy,
+                      disabled: actionsBlocked,
                       onClick: () => void clearCompleted(),
                     },
                     clearing ? t('summary.clearing') : t('summary.clearCompleted'),
@@ -1175,16 +1338,95 @@ window.__ModuleLoader__.load({
         body = h(
           'ul',
           { className: 'dsh-todo__list' },
-          todos.map(todo =>
-            h(
+          todos.map(todo => {
+            const editing = editingId === todo.id;
+            const itemProps = {
+              key: todo.id,
+              className:
+                'dsh-todo__item' +
+                (todo.done ? ' dsh-todo__item--done' : ''),
+              'aria-busy': pendingId === todo.id || (editing && editSaving),
+            };
+
+            if (editing) {
+              return h(
+                'li',
+                itemProps,
+                h(
+                  'div',
+                  { className: 'dsh-todo__editArea' },
+                  h('input', {
+                    type: 'checkbox',
+                    className: 'dsh-todo__checkbox',
+                    checked: todo.done,
+                    disabled: true,
+                  }),
+                  h(
+                    'div',
+                    { className: 'dsh-todo__editField' },
+                    h('textarea', {
+                      ref: editRef,
+                      className: 'dsh-todo__editInput',
+                      rows: 2,
+                      value: editingDraft,
+                      maxLength: MAX_TODO_TEXT,
+                      disabled: editSaving || corrupt,
+                      'aria-label': t('edit.label'),
+                      onChange: event => setEditingDraft(event.target.value),
+                      onKeyDown: event => {
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          cancelEdit();
+                          return;
+                        }
+                        if (
+                          event.key === 'Enter' &&
+                          !event.shiftKey &&
+                          !(event.nativeEvent && event.nativeEvent.isComposing)
+                        ) {
+                          event.preventDefault();
+                          void saveEdit();
+                        }
+                      },
+                    }),
+                    h(
+                      'div',
+                      { className: 'dsh-todo__editActions' },
+                      h('span', { className: 'dsh-todo__editHint' }, t('edit.hint')),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dsh-todo__editSave',
+                          disabled: editSaving || editingDraft.trim() === '' || corrupt,
+                          'aria-label': t('edit.save'),
+                          title: t('edit.save'),
+                          onClick: () => void saveEdit(),
+                        },
+                        '✓',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dsh-todo__editCancel',
+                          disabled: editSaving,
+                          'aria-label': t('edit.cancel'),
+                          title: t('edit.cancel'),
+                          onClick: cancelEdit,
+                        },
+                        '×',
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return h(
               'li',
-              {
-                key: todo.id,
-                className:
-                  'dsh-todo__item' +
-                  (todo.done ? ' dsh-todo__item--done' : ''),
-                'aria-busy': pendingId === todo.id,
-              },
+              itemProps,
               h(
                 'label',
                 { className: 'dsh-todo__row' },
@@ -1192,25 +1434,41 @@ window.__ModuleLoader__.load({
                   type: 'checkbox',
                   className: 'dsh-todo__checkbox',
                   checked: todo.done,
-                  disabled: busy || corrupt,
+                  disabled: actionsBlocked || corrupt,
                   onChange: () => void toggleTodo(todo.id, !todo.done),
                 }),
                 h('span', { className: 'dsh-todo__text' }, todo.text),
               ),
               h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dsh-todo__delete',
-                  'aria-label': `${t('todo.delete')}: ${todo.text}`,
-                  title: t('todo.delete'),
-                  disabled: busy || corrupt,
-                  onClick: () => void deleteTodo(todo.id),
-                },
-                '×',
+                'div',
+                { className: 'dsh-todo__itemActions' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dsh-todo__edit',
+                    'aria-label': `${t('todo.edit')}: ${todo.text}`,
+                    title: t('todo.edit'),
+                    disabled: actionsBlocked || corrupt,
+                    onClick: () => beginEdit(todo),
+                  },
+                  h(EditIcon),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dsh-todo__delete',
+                    'aria-label': `${t('todo.delete')}: ${todo.text}`,
+                    title: t('todo.delete'),
+                    disabled: actionsBlocked || corrupt,
+                    onClick: () => void deleteTodo(todo.id),
+                  },
+                  '×',
+                ),
               ),
-            ),
-          ),
+            );
+          }),
         );
       }
 
@@ -1227,7 +1485,7 @@ window.__ModuleLoader__.load({
                 value: draft,
                 maxLength: MAX_TODO_TEXT,
                 placeholder: t('compose.placeholder'),
-                disabled: corrupt || saving || !loaded,
+                disabled: corrupt || saving || !loaded || editingId !== null,
                 'aria-label': t('compose.placeholder'),
                 onChange: event => setDraft(event.target.value),
                 onKeyDown: event => {
@@ -1250,7 +1508,7 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     className: 'dsh-todo__primary',
-                    disabled: draft.trim() === '' || busy || corrupt || !loaded,
+                    disabled: draft.trim() === '' || actionsBlocked || corrupt || !loaded,
                     onClick: () => void addTodo(),
                   },
                   saving ? t('compose.saving') : t('compose.add'),
@@ -1333,7 +1591,10 @@ window.__ModuleLoader__.load({
 .dsh-todo__toggle:focus-visible,
 .dsh-todo__iconButton:focus-visible,
 .dsh-todo__primary:focus-visible,
+.dsh-todo__edit:focus-visible,
 .dsh-todo__delete:focus-visible,
+.dsh-todo__editSave:focus-visible,
+.dsh-todo__editCancel:focus-visible,
 .dsh-todo__clear:focus-visible,
 .dsh-todo__bannerAction:focus-visible,
 .dsh-todo__select:focus-visible,
@@ -1559,6 +1820,8 @@ window.__ModuleLoader__.load({
   text-decoration: line-through;
   opacity: .75;
 }
+.dsh-todo__itemActions { display: flex; align-items: flex-start; gap: 2px; flex: none; }
+.dsh-todo__edit,
 .dsh-todo__delete {
   flex: none;
   display: flex;
@@ -1575,8 +1838,72 @@ window.__ModuleLoader__.load({
   line-height: 16px;
   cursor: pointer;
 }
+.dsh-todo__edit:hover { color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
+.dsh-todo__edit:disabled { opacity: .45; cursor: default; }
 .dsh-todo__delete:hover { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-bg-layer-2); }
 .dsh-todo__delete:disabled { opacity: .45; cursor: default; }
+.dsh-todo__editArea {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dsh-todo__editField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dsh-todo__editInput {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 40px;
+  max-height: 140px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  border: 1px solid var(--dsw-alias-brand-primary);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.dsh-todo__editInput:focus { outline: none; border-color: var(--dsw-alias-brand-primary); }
+.dsh-todo__editInput:disabled { opacity: .6; }
+.dsh-todo__editActions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.dsh-todo__editHint {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  opacity: .8;
+}
+.dsh-todo__editSave,
+.dsh-todo__editCancel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.dsh-todo__editSave { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-bg-base); }
+.dsh-todo__editCancel { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.dsh-todo__editSave:disabled,
+.dsh-todo__editCancel:disabled { opacity: .45; cursor: default; }
 .dsh-todo__empty { padding: 22px 8px; text-align: center; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .dsh-todo__emptyTitle { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
 .dsh-todo__emptyHint { margin-top: 4px; opacity: .85; }

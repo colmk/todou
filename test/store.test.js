@@ -6,6 +6,7 @@ import {
   bucketTodos,
   clearCompleted,
   deleteTodo,
+  editTodo,
   emptyState,
   MAX_TODOS,
   presentState,
@@ -76,6 +77,35 @@ test('toggleTodo moves a completed TODO below the open ones', () => {
 test('toggleTodo on an absent id is a no-op', () => {
   const state = addTodo(emptyState(), SCOPE_WORKSPACE, '/work/a', 'only', { now: 1, id: () => 'n1' })
   assert.equal(toggleTodo(state, SCOPE_WORKSPACE, '/work/a', 'nope', true), state)
+})
+
+test('editTodo rewrites text without changing done state or order', () => {
+  let state = emptyState()
+  state = addTodo(state, SCOPE_WORKSPACE, '/work/a', 'first', { now: 1, id: () => 'n1' })
+  state = addTodo(state, SCOPE_WORKSPACE, '/work/a', 'second', { now: 2, id: () => 'n2' })
+  state = toggleTodo(state, SCOPE_WORKSPACE, '/work/a', 'n1', true, { now: 3 })
+  state = editTodo(state, SCOPE_WORKSPACE, '/work/a', 'n1', 'first, edited')
+
+  const todos = presentState(state, SCOPE_WORKSPACE, '/work/a').todos
+  assert.deepEqual(todos.map(todo => [todo.id, todo.text, todo.done]), [
+    ['n2', 'second', false],
+    ['n1', 'first, edited', true],
+  ])
+})
+
+test('editTodo rejects blank text and clamps long text', () => {
+  let state = addTodo(emptyState(), SCOPE_WORKSPACE, '/work/a', 'body', { now: 1, id: () => 'n1' })
+  assert.throws(
+    () => editTodo(state, SCOPE_WORKSPACE, '/work/a', 'n1', '   '),
+    EmptyTodoError,
+  )
+  state = editTodo(state, SCOPE_WORKSPACE, '/work/a', 'n1', 'x'.repeat(10_500))
+  assert.equal(bucketTodos(state, SCOPE_WORKSPACE, '/work/a')[0].text.length, 10_000)
+})
+
+test('editTodo on an absent id is a no-op', () => {
+  const state = addTodo(emptyState(), SCOPE_WORKSPACE, '/work/a', 'body', { now: 1, id: () => 'n1' })
+  assert.equal(editTodo(state, SCOPE_WORKSPACE, '/work/a', 'nope', 'changed'), state)
 })
 
 test('deleteTodo removes the TODO and drops an empty bucket', () => {

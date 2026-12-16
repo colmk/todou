@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "TODOs",
-    "description": "Adds a floating TODO list on the right edge of the Harness window with two levels: a workspace list shared by every conversation in the workspace, and a session list that belongs to the current conversation. Switch levels with the Workspace/Session tabs, type a TODO, and press Add or Enter. Check an item to mark it done, use the delete button to remove it, or clear all completed items at once. Open counts appear on the left session rows and on the Workspace/Session tabs. TODOs are stored on this machine under the Harness home ($DSH_HOME, default ~/.dsh) in plugin-data/dsh-todo.json and survive restarts. The workspace level follows the workspace of the conversation in the main view; the workspace selector can show another workspace's list. Upgrading from the notes release imports existing notes as open workspace TODOs. Turning the plugin off hides the panel and leaves the file untouched."
+    "description": "Adds a floating TODO list on the right edge of the Harness window with two levels: a workspace list shared by every conversation in the workspace, and a session list that belongs to the current conversation. Switch levels with the Workspace/Session tabs, type a TODO, and press Add or Enter. Check an item to mark it done, use the pencil button to edit its text, use the delete button to remove it, or clear all completed items at once. Open counts appear on the left session rows and on the Workspace/Session tabs. TODOs are stored on this machine under the Harness home ($DSH_HOME, default ~/.dsh) in plugin-data/dsh-todo.json and survive restarts. The workspace level follows the workspace of the conversation in the main view; the workspace selector can show another workspace's list. Upgrading from the notes release imports existing notes as open workspace TODOs. Turning the plugin off hides the panel and leaves the file untouched."
   },
   "panel.title": "TODOs",
   "panel.open": "Open TODOs",
@@ -26,12 +26,18 @@
   "summary.clearCompleted": "Clear completed",
   "badge.session": "{count} open session TODOs",
   "summary.clearing": "Clearing…",
+  "todo.edit": "Edit TODO",
   "todo.delete": "Delete TODO",
+  "edit.label": "TODO text",
+  "edit.save": "Save",
+  "edit.cancel": "Cancel",
+  "edit.hint": "Enter to save · Esc to cancel",
   "retry": "Retry",
   "error.load": "Could not load TODOs",
   "error.add": "Could not add the TODO",
   "error.toggle": "Could not update the TODO",
   "error.delete": "Could not delete the TODO",
+  "error.edit": "Could not save the TODO",
   "error.clear": "Could not clear completed TODOs",
   "error.empty": "Write something before adding the TODO",
   "error.tooMany": "This bucket has reached the 500-TODO limit; delete some first",

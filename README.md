@@ -11,6 +11,7 @@ Use the **Workspace / Session** tabs in the panel header to switch levels. The w
 
 - **Add**: type in the composer and press **Add** or `Enter`; `Shift+Enter` inserts a newline.
 - **Complete**: tick an item's checkbox. Open items stay above completed ones; the floating button shows the current level's open count.
+- **Edit**: the pencil button turns the row into an inline editor. `Enter` saves, `Esc` cancels, `Shift+Enter` inserts a newline.
 - **Delete**: the `×` button removes one item.
 - **Clear completed**: one action removes every checked item in the current level.
 - **Counts at a glance**: each left-sidebar Session row shows its open session count, and the **Workspace / Session** tabs show the current level's open count.
@@ -32,6 +33,7 @@ See the Chinese section below for storage details, HTTP routes, and error behavi
 
 - **添加**：在底部输入框写内容，按「添加」或 `Enter`；`Shift+Enter` 换行。
 - **完成**：勾选条目。未完成项始终排在已完成项上面，悬浮按钮上显示当前层级的未完成数量。
+- **编辑**：点铅笔按钮，条目变成行内编辑器；`Enter` 保存，`Esc` 取消，`Shift+Enter` 换行。
 - **删除**：点条目右侧的 `×` 移除单条。
 - **清除已完成**：一次移除当前层级所有勾选条目。
 - **数量角标**：左侧会话列表的每一行显示该会话的未完成待办数，「工作区 / 会话」标签上显示当前层级的未完成数。
@@ -95,7 +97,7 @@ $DSH_HOME/plugin-data/dsh-todo.json
 | 用途 | 路由 |
 |---|---|
 | 读一个桶的待办 | `GET /plugins/dsh-todo/state?scope=<workspace\|session>&key=<key>` |
-| 添加 / 勾选 / 删除 / 清除已完成 | `POST /plugins/dsh-todo/todos` |
+| 添加 / 勾选 / 编辑 / 删除 / 清除已完成 | `POST /plugins/dsh-todo/todos` |
 | 从磁盘重读文件 | `POST /plugins/dsh-todo/reload?scope=<scope>&key=<key>` |
 | 所有桶的未完成数量 | `GET /plugins/dsh-todo/counts` |
 
@@ -104,6 +106,7 @@ $DSH_HOME/plugin-data/dsh-todo.json
 ```json
 { "op": "add", "scope": "workspace", "key": "/work/a", "text": "…" }
 { "op": "toggle", "scope": "session", "key": "session-…", "id": "…", "done": true }
+{ "op": "edit", "scope": "workspace", "key": "/work/a", "id": "…", "text": "新的正文" }
 { "op": "delete", "scope": "workspace", "key": "/work/a", "id": "…" }
 { "op": "clearCompleted", "scope": "workspace", "key": "/work/a" }
 ```

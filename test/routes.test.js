@@ -167,6 +167,41 @@ test('POST toggle marks the TODO done and POST delete removes it', async () => {
   assert.deepEqual(deleted.json.todos, [])
 })
 
+test('POST edit rewrites the TODO text', async () => {
+  const call = createCaller()
+  const added = await call(ROUTE_PATHS.todos, {
+    method: 'POST',
+    url: ROUTE_PATHS.todos,
+    body: { op: 'add', scope: SCOPE_WORKSPACE, key: '/work/a', text: 'before' },
+  })
+  const id = added.json.todos[0].id
+
+  const edited = await call(ROUTE_PATHS.todos, {
+    method: 'POST',
+    url: ROUTE_PATHS.todos,
+    body: { op: 'edit', scope: SCOPE_WORKSPACE, key: '/work/a', id, text: 'after' },
+  })
+  assert.equal(edited.status, 200)
+  assert.equal(edited.json.todos[0].text, 'after')
+})
+
+test('POST edit with blank text is a 400', async () => {
+  const call = createCaller()
+  const added = await call(ROUTE_PATHS.todos, {
+    method: 'POST',
+    url: ROUTE_PATHS.todos,
+    body: { op: 'add', scope: SCOPE_WORKSPACE, key: '/work/a', text: 'before' },
+  })
+  const id = added.json.todos[0].id
+  const reply = await call(ROUTE_PATHS.todos, {
+    method: 'POST',
+    url: ROUTE_PATHS.todos,
+    body: { op: 'edit', scope: SCOPE_WORKSPACE, key: '/work/a', id, text: '   ' },
+  })
+  assert.equal(reply.status, 400)
+  assert.equal(reply.json.code, 'empty')
+})
+
 test('POST clearCompleted removes checked TODOs', async () => {
   const call = createCaller()
   const added = await call(ROUTE_PATHS.todos, {
