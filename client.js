@@ -1252,6 +1252,26 @@ window.__ModuleLoader__.load({
             type: 'button',
             className:
               'dsh-todo__tab' +
+              (scope === 'global' ? ' dsh-todo__tab--active' : ''),
+            'aria-pressed': scope === 'global',
+            'aria-label': globalCount > 0 ? `${t('scope.global')} (${globalCount})` : undefined,
+            onClick: () => setScope('global'),
+          },
+          t('scope.global'),
+          globalCount > 0
+            ? h(
+                'span',
+                { className: 'dsh-todo__tabBadge', 'aria-hidden': true },
+                globalCount > 99 ? '99+' : String(globalCount),
+              )
+            : null,
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className:
+              'dsh-todo__tab' +
               (scope === 'workspace' ? ' dsh-todo__tab--active' : ''),
             'aria-pressed': scope === 'workspace',
             'aria-label':
@@ -1284,26 +1304,6 @@ window.__ModuleLoader__.load({
                 'span',
                 { className: 'dsh-todo__tabBadge', 'aria-hidden': true },
                 sessionCount > 99 ? '99+' : String(sessionCount),
-              )
-            : null,
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className:
-              'dsh-todo__tab' +
-              (scope === 'global' ? ' dsh-todo__tab--active' : ''),
-            'aria-pressed': scope === 'global',
-            'aria-label': globalCount > 0 ? `${t('scope.global')} (${globalCount})` : undefined,
-            onClick: () => setScope('global'),
-          },
-          t('scope.global'),
-          globalCount > 0
-            ? h(
-                'span',
-                { className: 'dsh-todo__tabBadge', 'aria-hidden': true },
-                globalCount > 99 ? '99+' : String(globalCount),
               )
             : null,
         ),

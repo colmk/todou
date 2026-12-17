@@ -8,14 +8,14 @@ Adds a floating TODO list on the right edge of the DeepSeek Harness window with 
 - **Session** — one list that belongs only to the current conversation.
 - **Global** — one list shared across every workspace and conversation on this machine.
 
-Use the **Workspace / Session / Global** tabs in the panel header to switch levels. The workspace level follows the workspace of the conversation in the main view; its selector can show another workspace's list.
+Use the **Global / Workspace / Session** tabs in the panel header to switch levels. The workspace level follows the workspace of the conversation in the main view; its selector can show another workspace's list.
 
 - **Add**: type in the composer and press **Add** or `Enter`; `Shift+Enter` inserts a newline.
 - **Complete**: tick an item's checkbox. Open items stay above completed ones; the floating button shows the current level's open count.
 - **Edit**: the pencil button turns the row into an inline editor. `Enter` saves, `Esc` cancels, `Shift+Enter` inserts a newline.
 - **Delete**: the `×` button removes one item.
 - **Clear completed**: one action removes every checked item in the current level.
-- **Counts at a glance**: each left-sidebar Session row shows its open session count, the **Workspace / Session / Global** tabs show the current level's open count, and the workspace selector options carry their open counts.
+- **Counts at a glance**: each left-sidebar Session row shows its open session count, the **Global / Workspace / Session** tabs show the current level's open count, and the workspace selector options carry their open counts.
 
 TODOs are stored on this machine under the Harness home (default `~/.dsh`) at `plugin-data/dsh-todo.json` and survive restarts. The plugin registers no tools or prompts and makes no outbound requests.
 
@@ -31,14 +31,14 @@ See the Chinese section below for storage details, HTTP routes, and error behavi
 - **会话** — 只属于当前对话的一份列表。
 - **全局** — 本机所有工作区和对话共享一份列表。
 
-用面板顶部的「工作区 / 会话 / 全局」标签切换层级。工作区层级默认跟随主视图对话所在的工作区，也可以用选择器查看其他工作区的列表。
+用面板顶部的「全局 / 工作区 / 会话」标签切换层级。工作区层级默认跟随主视图对话所在的工作区，也可以用选择器查看其他工作区的列表。
 
 - **添加**：在底部输入框写内容，按「添加」或 `Enter`；`Shift+Enter` 换行。
 - **完成**：勾选条目。未完成项始终排在已完成项上面，悬浮按钮上显示当前层级的未完成数量。
 - **编辑**：点铅笔按钮，条目变成行内编辑器；`Enter` 保存，`Esc` 取消，`Shift+Enter` 换行。
 - **删除**：点条目右侧的 `×` 移除单条。
 - **清除已完成**：一次移除当前层级所有勾选条目。
-- **数量角标**：左侧会话列表的每一行显示该会话的未完成待办数，「工作区 / 会话 / 全局」标签上显示当前层级的未完成数，工作区选择器的选项也带未完成数。
+- **数量角标**：左侧会话列表的每一行显示该会话的未完成待办数，「全局 / 工作区 / 会话」标签上显示当前层级的未完成数，工作区选择器的选项也带未完成数。
 
 待办保存在本机 Harness 主目录（`$DSH_HOME`，默认 `~/.dsh`）下的 `plugin-data/dsh-todo.json`，重启后仍在。插件没有工具、没有提示词注入，也不向网络发送请求。
 
