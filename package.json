@@ -1,6 +1,6 @@
 {
   "name": "dsh-todo",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "description": "Floating right-side TODO list with workspace-shared and session-scoped levels, stored on this machine.",
   "type": "module",
@@ -35,7 +35,7 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": "^0.2.3-alpha.2"
+    "dsh": "^0.3.0-rc.2"
   },
   "dsh": {
     "bundle": {
